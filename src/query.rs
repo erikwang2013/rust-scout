@@ -115,7 +115,9 @@ pub(crate) fn build_body(
         }
         Some(serde_json::Value::Object(_)) => {}
         Some(_) => {
-            body.as_object_mut().expect("body is object").remove("highlight");
+            body.as_object_mut()
+                .expect("body is object")
+                .remove("highlight");
         }
         None => {}
     }
@@ -195,10 +197,7 @@ pub(crate) fn check_bulk_delete_items(response: &serde_json::Value) -> crate::Re
     check_bulk_items_inner(response, true)
 }
 
-fn check_bulk_items_inner(
-    response: &serde_json::Value,
-    tolerate_404: bool,
-) -> crate::Result<()> {
+fn check_bulk_items_inner(response: &serde_json::Value, tolerate_404: bool) -> crate::Result<()> {
     if let Some(items) = response.get("items").and_then(|v| v.as_array()) {
         for item in items {
             let entry = item
@@ -209,10 +208,7 @@ fn check_bulk_items_inner(
                 continue;
             }
             if let Some(error) = entry.get("error") {
-                let id = entry
-                    .get("_id")
-                    .cloned()
-                    .unwrap_or(serde_json::Value::Null);
+                let id = entry.get("_id").cloned().unwrap_or(serde_json::Value::Null);
                 return Err(crate::ScoutError::Backend(format!(
                     "bulk item {} failed: {}",
                     id, error

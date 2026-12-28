@@ -52,7 +52,9 @@ async fn main() -> rust_scout::Result<()> {
     // 3. 分页：第 2 页、每页 2 条。等价于 skip((page-1)*per_page).take(per_page)。
     let page2 = engine
         .paginate(
-            &SearchBuilder::new("").within("articles").order_by("year", true),
+            &SearchBuilder::new("")
+                .within("articles")
+                .order_by("year", true),
             2,
             2,
         )

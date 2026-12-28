@@ -45,7 +45,10 @@ impl CollectionEngine {
             .filter(|doc| builder.matches(doc))
             .collect();
         let cmp = |a: &&SearchDocument, b: &&SearchDocument| {
-            builder.sort_cmp((Some(&a.fields), a.id.as_str()), (Some(&b.fields), b.id.as_str()))
+            builder.sort_cmp(
+                (Some(&a.fields), a.id.as_str()),
+                (Some(&b.fields), b.id.as_str()),
+            )
         };
         // total 是过滤后的总数，与窗口无关
         let total = docs.len();

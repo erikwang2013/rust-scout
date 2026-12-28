@@ -301,15 +301,16 @@ mod tests {
 
     #[test]
     fn trashed_filter_serializes_with_default_exclude() {
-        assert_eq!(serde_json::to_string(&TrashedFilter::default()).unwrap(), "\"Exclude\"");
+        assert_eq!(
+            serde_json::to_string(&TrashedFilter::default()).unwrap(),
+            "\"Exclude\""
+        );
         let builder = SearchBuilder::default().with_trashed().only_trashed();
         assert_eq!(builder.trashed, TrashedFilter::OnlyTrashed);
         assert_eq!(
-            serde_json::from_str::<SearchBuilder>(
-                r#"{"query":"x","trashed":"WithTrashed"}"#
-            )
-            .unwrap()
-            .trashed,
+            serde_json::from_str::<SearchBuilder>(r#"{"query":"x","trashed":"WithTrashed"}"#)
+                .unwrap()
+                .trashed,
             TrashedFilter::WithTrashed
         );
     }

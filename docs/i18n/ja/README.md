@@ -74,7 +74,7 @@ let result = engine.search(
 
 ```
 rust-scout/
-├── Cargo.toml              # 依存と feature 宣言（既定 default = []、依存ゼロ）
+├── Cargo.toml              # 依存と feature 宣言（既定 default = []、基本依存: serde / serde_json / thiserror）
 ├── src/
 │   ├── lib.rs              # crate ルート：モジュール公開 + feature ゲート付き再エクスポート
 │   │
@@ -150,8 +150,8 @@ rust-scout/
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # サンプルでのみ必要
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # サンプルでのみ必要
 ```
 
 ### 2. 最小サンプル（既定のメモリドライバ）
@@ -277,7 +277,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | 項目 | CollectionEngine（既定） | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| 依存 | serde / thiserror のみ | reqwest（feature 有効時） |
+| 依存 | serde / serde_json / thiserror のみ | reqwest（feature 有効時） |
 | 全文 | シリアライズ後の部分一致 | `query_string` |
 | フィルタ | メモリ内 matches() | term / terms / must_not |
 | ソート | メモリ内 sort_hits() | sort 配列 |

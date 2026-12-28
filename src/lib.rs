@@ -54,8 +54,6 @@ pub mod database_engine;
 pub mod document;
 #[cfg(feature = "elasticsearch")]
 pub mod elasticsearch_engine;
-#[cfg(feature = "elasticsearch")]
-mod query;
 pub mod engine;
 pub mod error;
 pub mod manager;
@@ -66,6 +64,8 @@ mod meilisearch_query;
 #[cfg(feature = "null")]
 pub mod null_engine;
 pub mod pet;
+#[cfg(feature = "elasticsearch")]
+mod query;
 pub mod result;
 #[cfg(feature = "typesense")]
 pub mod typesense_engine;
@@ -73,10 +73,10 @@ pub mod typesense_engine;
 mod typesense_query;
 #[cfg(feature = "xunsearch")]
 pub mod xunsearch_engine;
-#[cfg(feature = "xunsearch")]
-mod xunsearch_query;
 #[cfg(all(test, feature = "xunsearch"))]
 mod xunsearch_mock;
+#[cfg(feature = "xunsearch")]
+mod xunsearch_query;
 #[cfg(all(test, feature = "xunsearch"))]
 mod xunsearch_tests;
 
@@ -88,23 +88,21 @@ mod conformance_harness;
 mod conformance_tests;
 pub use builder::{SearchBuilder, TrashedFilter};
 pub use collection_engine::CollectionEngine;
-pub use config::{
-    validate_field_name, validate_host, validate_index_name, ScoutConfig,
-};
+pub use config::{validate_field_name, validate_host, validate_index_name, ScoutConfig};
 #[cfg(feature = "database")]
 pub use database_engine::DatabaseEngine;
 pub use document::SearchDocument;
 #[cfg(feature = "elasticsearch")]
 pub use elasticsearch_engine::ElasticsearchEngine;
 pub use engine::Engine;
+pub use error::{Result, ScoutError};
+pub use manager::EngineManager;
 #[cfg(feature = "meilisearch")]
 pub use meilisearch_engine::MeilisearchEngine;
 #[cfg(feature = "null")]
 pub use null_engine::NullEngine;
+pub use result::{SearchHit, SearchResult};
 #[cfg(feature = "typesense")]
 pub use typesense_engine::TypesenseEngine;
 #[cfg(feature = "xunsearch")]
 pub use xunsearch_engine::XunSearchEngine;
-pub use error::{Result, ScoutError};
-pub use manager::EngineManager;
-pub use result::{SearchHit, SearchResult};

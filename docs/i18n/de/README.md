@@ -71,7 +71,7 @@ Die untere Hälfte vergleicht, wie sich die vier Treiberfamilien in den einzelne
 
 ```
 rust-scout/
-├── Cargo.toml              # Abhängigkeiten + feature-Deklaration (default = [], ohne Abhängigkeiten)
+├── Cargo.toml              # Abhängigkeiten + feature-Deklaration (default = [], Kernabhängigkeiten: serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # crate-Wurzel: Modul-Exporte + feature-gesteuerte Re-Exports
 │   │
@@ -149,8 +149,8 @@ Zwei bewusste semantische Angleichungen:
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # nur für dieses Beispiel nötig
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # nur für dieses Beispiel nötig
 ```
 
 ### 2. Minimalbeispiel (Standard-In-Memory-Treiber)
@@ -279,7 +279,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | Punkt | CollectionEngine (Standard) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| Abhängigkeiten | nur serde / thiserror | reqwest (feature-gesteuert) |
+| Abhängigkeiten | nur serde / serde_json / thiserror | reqwest (feature-gesteuert) |
 | Volltext | serialisierter Substring-Match | `query_string` |
 | Filter | matches() im Speicher | term / terms / must_not |
 | Sortierung | sort_hits() im Speicher | sort-Array |

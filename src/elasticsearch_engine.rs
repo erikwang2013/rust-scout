@@ -116,7 +116,10 @@ impl ElasticsearchEngine {
         if !status.is_success() {
             return Err(crate::ScoutError::Backend(format!(
                 "{} {} -> {}: {}",
-                reqwest::Method::POST, path, status, body
+                reqwest::Method::POST,
+                path,
+                status,
+                body
             )));
         }
         let parsed: serde_json::Value = serde_json::from_str(&body)?;
@@ -200,7 +203,10 @@ impl ElasticsearchEngine {
             if !status.is_success() {
                 return Err(crate::ScoutError::Backend(format!(
                     "{} {} -> {}: {}",
-                    reqwest::Method::POST, path, status, body
+                    reqwest::Method::POST,
+                    path,
+                    status,
+                    body
                 )));
             }
             check(&serde_json::from_str(&body)?)?;
@@ -294,9 +300,6 @@ impl Engine for ElasticsearchEngine {
                 let index = doc.index.as_deref().unwrap_or("default");
                 groups.entry(index).or_default().push(doc);
             }
-            // 先校验**所有**分组名，再发第一个请求。否则一批里混着 {合法, 非法}
-            // 两个索引时，合法那组已经写进后端，才轮到非法组报错 —— 调用方拿到
-            // Err，却有一半数据落了盘。校验必须是这次调用里第一个能失败的东西。
             // 先校验**所有**分组名，再发第一个请求。否则一批里混着 {合法, 非法}
             // 两个索引时，合法那组已经写进后端，才轮到非法组报错 —— 调用方拿到
             // Err，却有一半数据落了盘。校验必须是这次调用里第一个能失败的东西。

@@ -71,7 +71,7 @@ A metade inferior compara o comportamento das quatro famílias de drivers em cad
 
 ```
 rust-scout/
-├── Cargo.toml              # dependências e features (default = [], zero dependências)
+├── Cargo.toml              # dependências e features (default = [], dependências base: serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # raiz do crate: módulos + re-exports protegidos por feature
 │   │
@@ -148,8 +148,8 @@ Dois alinhamentos semânticos deliberados:
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # apenas para o exemplo
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # apenas para o exemplo
 ```
 
 ### 2. Exemplo mínimo (driver em memória, o padrão)
@@ -277,7 +277,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | Item | CollectionEngine (padrão) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| Dependências | só serde / thiserror | reqwest (com feature) |
+| Dependências | só serde / serde_json / thiserror | reqwest (com feature) |
 | Texto integral | Correspondência por substring serializada | `query_string` |
 | Filtragem | matches() em memória | term / terms / must_not |
 | Ordenação | sort_hits() em memória | array sort |

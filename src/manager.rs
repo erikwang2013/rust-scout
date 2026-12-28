@@ -49,9 +49,9 @@ fn build_engine(config: &ScoutConfig) -> crate::Result<Arc<dyn Engine>> {
                 .or_else(|| config.get("opensearch.api_key"))
                 .and_then(|value| value.as_str())
                 .map(str::to_string);
-            Ok(Arc::new(crate::elasticsearch_engine::ElasticsearchEngine::new(
-                host, api_key,
-            )))
+            Ok(Arc::new(
+                crate::elasticsearch_engine::ElasticsearchEngine::new(host, api_key),
+            ))
         }
         #[cfg(feature = "database")]
         "database" => {
@@ -135,9 +135,7 @@ fn build_engine(config: &ScoutConfig) -> crate::Result<Arc<dyn Engine>> {
             // 字段方案 ini。此前这里恒传 None，于是经 EngineManager 建出来的
             // XunSearch 引擎永远拿不到方案：create_index 直接 Unsupported，
             // 字段 vno 只能靠动态猜测，而 README 推荐的正是走 manager 这条路。
-            let ini_path = config
-                .get("xunsearch.ini")
-                .and_then(|value| value.as_str());
+            let ini_path = config.get("xunsearch.ini").and_then(|value| value.as_str());
             Ok(Arc::new(crate::xunsearch_engine::XunSearchEngine::new(
                 &host, &project, ini_path,
             )))
@@ -224,14 +222,15 @@ mod tests {
     #[test]
     fn collection_driver_still_builds() {
         // 显式分支别把正常入口堵掉。
-        assert!(EngineManager::new(ScoutConfig::collection()).engine().is_ok());
+        assert!(EngineManager::new(ScoutConfig::collection())
+            .engine()
+            .is_ok());
     }
 
     #[tokio::test]
     async fn cached_engine_keeps_updates() {
         let manager = EngineManager::new(ScoutConfig::collection());
-        let doc =
-            crate::SearchDocument::new("one", serde_json::json!({"title": "hello"})).unwrap();
+        let doc = crate::SearchDocument::new("one", serde_json::json!({"title": "hello"})).unwrap();
         manager.engine().unwrap().update(&[doc]).await.unwrap();
         // 再次 engine() 必须命中同一实例，update 的数据不丢。
         let result = manager

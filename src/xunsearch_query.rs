@@ -105,7 +105,9 @@ pub fn doc_commands(
         out.extend_from_slice(&pack_cmd(CMD_INDEX_REQUEST, 0, 0, &[], &[]));
     }
     out.extend_from_slice(&index_field(
-        scheme.field(scheme.id_name()).expect("id field missing from scheme"),
+        scheme
+            .field(scheme.id_name())
+            .expect("id field missing from scheme"),
         doc.id.as_bytes(),
     ));
     for (name, value) in &doc.fields {
@@ -164,9 +166,9 @@ pub struct FieldDef {
     pub name: String,
     pub vno: u8,
     pub kind: FieldKind,
-    pub index_self: bool, // 独立索引槽（DOC_INDEX arg2=vno）
+    pub index_self: bool,  // 独立索引槽（DOC_INDEX arg2=vno）
     pub index_mixed: bool, // 混合索引（DOC_INDEX arg2=255）
-    pub with_pos: bool, // 索引带位置（WITHPOS）
+    pub with_pos: bool,    // 索引带位置（WITHPOS）
     pub weight: u8,
     pub tokenizer: Option<String>,
 }
@@ -202,7 +204,13 @@ struct Section {
 
 impl Default for Section {
     fn default() -> Self {
-        Self { name: String::new(), kind: FieldKind::String, index: String::new(), weight: 0, tokenizer: None }
+        Self {
+            name: String::new(),
+            kind: FieldKind::String,
+            index: String::new(),
+            weight: 0,
+            tokenizer: None,
+        }
     }
 }
 
@@ -230,7 +238,11 @@ fn unquote(value: &str) -> String {
 
 impl FieldScheme {
     pub fn default() -> Self {
-        let mut scheme = Self { fields: Vec::new(), by_name: HashMap::new(), dynamic: true };
+        let mut scheme = Self {
+            fields: Vec::new(),
+            by_name: HashMap::new(),
+            dynamic: true,
+        };
         scheme.push(FieldDef {
             name: "id".to_string(),
             vno: 0,
@@ -251,7 +263,11 @@ impl FieldScheme {
     /// 宁可信不过这份 ini，也不能让两个字段共用一个 vno：调用方（引擎）退回缺省
     /// 动态方案并置 `has_ini=false`，`create_index` 会因此明确报错。
     pub fn from_ini(ini: &str) -> Option<Self> {
-        let mut scheme = Self { fields: Vec::new(), by_name: HashMap::new(), dynamic: false };
+        let mut scheme = Self {
+            fields: Vec::new(),
+            by_name: HashMap::new(),
+            dynamic: false,
+        };
         let mut section: Option<Section> = None;
         for raw in ini.lines() {
             let line = raw.trim();
@@ -262,11 +278,16 @@ impl FieldScheme {
                 if let Some(sec) = section.take() {
                     scheme.add_section(sec).ok()?;
                 }
-                section = Some(Section { name: name.trim().to_string(), ..Section::default() });
+                section = Some(Section {
+                    name: name.trim().to_string(),
+                    ..Section::default()
+                });
             } else if let Some((key, value)) = line.split_once('=') {
                 if let Some(sec) = section.as_mut() {
                     match key.trim() {
-                        "type" => sec.kind = parse_kind(&unquote(value)).unwrap_or(FieldKind::String),
+                        "type" => {
+                            sec.kind = parse_kind(&unquote(value)).unwrap_or(FieldKind::String)
+                        }
                         "index" => sec.index = unquote(value),
                         "weight" => sec.weight = unquote(value).parse().unwrap_or(0),
                         "tokenizer" => sec.tokenizer = Some(unquote(value)),
@@ -324,20 +345,35 @@ impl FieldScheme {
     }
 
     pub fn id_vno(&self) -> u8 {
-        self.fields.iter().find(|f| f.kind == FieldKind::Id).map(|f| f.vno).unwrap_or(0)
+        self.fields
+            .iter()
+            .find(|f| f.kind == FieldKind::Id)
+            .map(|f| f.vno)
+            .unwrap_or(0)
     }
 
     pub fn id_name(&self) -> &str {
-        self.fields.iter().find(|f| f.kind == FieldKind::Id).map(|f| f.name.as_str()).unwrap_or("id")
+        self.fields
+            .iter()
+            .find(|f| f.kind == FieldKind::Id)
+            .map(|f| f.name.as_str())
+            .unwrap_or("id")
     }
 
     /// 数值字段 vno 列表（SET_NUMERIC 用，按声明序）。
     pub fn numeric_vnos(&self) -> Vec<u8> {
-        self.fields.iter().filter(|f| f.is_numeric()).map(|f| f.vno).collect()
+        self.fields
+            .iter()
+            .filter(|f| f.is_numeric())
+            .map(|f| f.vno)
+            .collect()
     }
 
     pub fn name_for_vno(&self, vno: u8) -> Option<&str> {
-        self.fields.iter().find(|f| f.vno == vno).map(|f| f.name.as_str())
+        self.fields
+            .iter()
+            .find(|f| f.vno == vno)
+            .map(|f| f.name.as_str())
     }
 
     fn add_section(&mut self, sec: Section) -> crate::Result<()> {

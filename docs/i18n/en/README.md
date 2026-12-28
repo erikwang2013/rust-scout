@@ -78,7 +78,7 @@ The lower half compares how the four driver families behave at each stage.
 
 ```
 rust-scout/
-├── Cargo.toml              # deps + feature flags (default = [], zero-dependency)
+├── Cargo.toml              # deps + feature flags (default = [], core deps: serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # crate root: module exports + feature-gated re-exports
 │   │
@@ -175,8 +175,8 @@ A few more deliberate semantic alignments:
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # example only; the meilisearch / algolia task polling also needs tokio's timer
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # example only; the meilisearch / algolia task polling also needs tokio's timer
 ```
 
 ### 2. Minimal example (default in-memory driver)
@@ -306,7 +306,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | Item | CollectionEngine (default) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| Dependencies | serde / thiserror only | reqwest async client (feature-enabled) |
+| Dependencies | serde / serde_json / thiserror only | reqwest async client (feature-enabled) |
 | Full-text | Serialized substring matching | `query_string` |
 | Filtering | In-memory matches() | term / terms / must_not |
 | Sorting | In-memory sort_hits() | sort array |

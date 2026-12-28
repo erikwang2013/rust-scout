@@ -21,10 +21,10 @@
 //! 装置（观测分类 / 记录器 / 被测对象清单）在 `conformance_harness`，本模块只放内容：
 //! 闸门、判据、例外表。
 
-use crate::conformance_harness::{doc, inspect, Harness, Sink, Subject, Want};
-use crate::{SearchBuilder, SearchDocument};
 #[cfg(feature = "xunsearch")]
 use crate::conformance_harness::DEAD_TCP;
+use crate::conformance_harness::{doc, inspect, Harness, Sink, Subject, Want};
+use crate::{SearchBuilder, SearchDocument};
 // 各闸门用的是 `Subject.engine: Box<dyn Engine>`，trait 对象上的方法不需要把 trait 引入
 // 作用域；只有 G1' 拿着具体的 `XunSearchEngine`，那里才需要 —— 其余配置下引入即告警。
 #[cfg(feature = "xunsearch")]
@@ -80,40 +80,187 @@ async fn g1_cases(sink: &mut Sink, s: &Subject) {
     let bad_doc = doc("d", RESERVED);
     let bad_bulk = vec![bad_doc.clone()];
     let within = SearchBuilder::new("").within(RESERVED);
-    let within_empty_in = SearchBuilder::new("").within(RESERVED).where_in("tag", std::iter::empty::<i32>());
+    let within_empty_in = SearchBuilder::new("")
+        .within(RESERVED)
+        .where_in("tag", std::iter::empty::<i32>());
 
     // 通用期望：保留名 → InvalidIndexName。null 永不报错、未实现的操作先报 Unsupported，
     // 这两类按例外表声明（引用见 WHY_*）。
-    let (w, why) = if s.caps.never_validates { (Want::Ok, WHY_NULL) } else { (Want::Index, "") };
-    let (w_re, why_re) = if s.caps.no_reindex { (Want::Unsupported, WHY_UNIMPL) } else { (w, why) };
-    let (w_sdi, why_sdi) = if s.caps.no_soft_delete_in { (Want::Unsupported, WHY_UNIMPL) } else { (w, why) };
+    let (w, why) = if s.caps.never_validates {
+        (Want::Ok, WHY_NULL)
+    } else {
+        (Want::Index, "")
+    };
+    let (w_re, why_re) = if s.caps.no_reindex {
+        (Want::Unsupported, WHY_UNIMPL)
+    } else {
+        (w, why)
+    };
+    let (w_sdi, why_sdi) = if s.caps.no_soft_delete_in {
+        (Want::Unsupported, WHY_UNIMPL)
+    } else {
+        (w, why)
+    };
 
-    gate!(sink, s.name, "delete_in(保留名,[id])", w, why, e.delete_in(RESERVED, &ids));
-    gate!(sink, s.name, "delete_in(保留名,[])", w, why, e.delete_in(RESERVED, &none));
-    gate!(sink, s.name, "delete_bulk(保留名,[id])", w, why, e.delete_bulk(RESERVED, &ids));
-    gate!(sink, s.name, "delete_bulk(保留名,[])", w, why, e.delete_bulk(RESERVED, &none));
-    gate!(sink, s.name, "soft_delete_in(保留名,[id])", w_sdi, why_sdi, e.soft_delete_in(RESERVED, &ids));
-    gate!(sink, s.name, "soft_delete_in(保留名,[])", w_sdi, why_sdi, e.soft_delete_in(RESERVED, &none));
-    gate!(sink, s.name, "search(within 保留名)", w, why, e.search(&within));
-    gate!(sink, s.name, "search(within 保留名+空 where_in)", w, why, e.search(&within_empty_in));
-    gate!(sink, s.name, "paginate(within 保留名)", w, why, e.paginate(&within, 1, 10));
-    gate!(sink, s.name, "paginate(within 保留名+空 where_in)", w, why, e.paginate(&within_empty_in, 1, 10));
-    gate!(sink, s.name, "create_index(保留名)", w, why, e.create_index(RESERVED, serde_json::json!({})));
-    gate!(sink, s.name, "delete_index(保留名)", w, why, e.delete_index(RESERVED));
+    gate!(
+        sink,
+        s.name,
+        "delete_in(保留名,[id])",
+        w,
+        why,
+        e.delete_in(RESERVED, &ids)
+    );
+    gate!(
+        sink,
+        s.name,
+        "delete_in(保留名,[])",
+        w,
+        why,
+        e.delete_in(RESERVED, &none)
+    );
+    gate!(
+        sink,
+        s.name,
+        "delete_bulk(保留名,[id])",
+        w,
+        why,
+        e.delete_bulk(RESERVED, &ids)
+    );
+    gate!(
+        sink,
+        s.name,
+        "delete_bulk(保留名,[])",
+        w,
+        why,
+        e.delete_bulk(RESERVED, &none)
+    );
+    gate!(
+        sink,
+        s.name,
+        "soft_delete_in(保留名,[id])",
+        w_sdi,
+        why_sdi,
+        e.soft_delete_in(RESERVED, &ids)
+    );
+    gate!(
+        sink,
+        s.name,
+        "soft_delete_in(保留名,[])",
+        w_sdi,
+        why_sdi,
+        e.soft_delete_in(RESERVED, &none)
+    );
+    gate!(
+        sink,
+        s.name,
+        "search(within 保留名)",
+        w,
+        why,
+        e.search(&within)
+    );
+    gate!(
+        sink,
+        s.name,
+        "search(within 保留名+空 where_in)",
+        w,
+        why,
+        e.search(&within_empty_in)
+    );
+    gate!(
+        sink,
+        s.name,
+        "paginate(within 保留名)",
+        w,
+        why,
+        e.paginate(&within, 1, 10)
+    );
+    gate!(
+        sink,
+        s.name,
+        "paginate(within 保留名+空 where_in)",
+        w,
+        why,
+        e.paginate(&within_empty_in, 1, 10)
+    );
+    gate!(
+        sink,
+        s.name,
+        "create_index(保留名)",
+        w,
+        why,
+        e.create_index(RESERVED, serde_json::json!({}))
+    );
+    gate!(
+        sink,
+        s.name,
+        "delete_index(保留名)",
+        w,
+        why,
+        e.delete_index(RESERVED)
+    );
     // reindex 两端都要校验：`_all` 在前、在后各成一案
-    gate!(sink, s.name, "reindex(保留名, ok)", w_re, why_re, e.reindex(RESERVED, OK_NAME));
-    gate!(sink, s.name, "reindex(ok, 保留名)", w_re, why_re, e.reindex(OK_NAME, RESERVED));
-    gate!(sink, s.name, "update([doc.index=保留名])", w, why, e.update(std::slice::from_ref(&bad_doc)));
-    gate!(sink, s.name, "update_bulk([doc.index=保留名])", w, why, e.update_bulk(&bad_bulk));
+    gate!(
+        sink,
+        s.name,
+        "reindex(保留名, ok)",
+        w_re,
+        why_re,
+        e.reindex(RESERVED, OK_NAME)
+    );
+    gate!(
+        sink,
+        s.name,
+        "reindex(ok, 保留名)",
+        w_re,
+        why_re,
+        e.reindex(OK_NAME, RESERVED)
+    );
+    gate!(
+        sink,
+        s.name,
+        "update([doc.index=保留名])",
+        w,
+        why,
+        e.update(std::slice::from_ref(&bad_doc))
+    );
+    gate!(
+        sink,
+        s.name,
+        "update_bulk([doc.index=保留名])",
+        w,
+        why,
+        e.update_bulk(&bad_bulk)
+    );
     // flush 不带例外：**null 也没覆写它**，用的是 trait 默认实现（`engine.rs:39-44`，
     // 校验后返回），所以「null 永不校验」不能外推到它没覆写的方法上。
-    gate!(sink, s.name, "flush(保留名)", Want::Index, "", e.flush(RESERVED));
+    gate!(
+        sink,
+        s.name,
+        "flush(保留名)",
+        Want::Index,
+        "",
+        e.flush(RESERVED)
+    );
 
     // 保留名的其余类别（通配符 / 多索引表达式 / 前导点、下划线、减号 / 空白 / 路径分隔符）：
     // 读路径与写路径各扫一遍，规则面见 validate_index_name。
     for name in BAD_NAMES {
-        gate!(sink, s.name, &format!("search(within {name:?})"), w, why, e.search(&SearchBuilder::new("").within(*name)));
-        gate!(sink, s.name, &format!("delete_index({name:?})"), w, why, e.delete_index(name));
+        gate!(
+            sink,
+            s.name,
+            &format!("search(within {name:?})"),
+            w,
+            why,
+            e.search(&SearchBuilder::new("").within(*name))
+        );
+        gate!(
+            sink,
+            s.name,
+            &format!("delete_index({name:?})"),
+            w,
+            why,
+            e.delete_index(name)
+        );
     }
 }
 
@@ -131,13 +278,62 @@ async fn g1_project_name_is_validated_before_connecting() {
     let b = SearchBuilder::new("").within(OK_NAME);
     let (i, ok) = (Want::Index, "");
     gate!(sink, "xunsearch(项目名非法)", "search", i, ok, e.search(&b));
-    gate!(sink, "xunsearch(项目名非法)", "paginate", i, ok, e.paginate(&b, 1, 10));
-    gate!(sink, "xunsearch(项目名非法)", "update", i, ok, e.update(std::slice::from_ref(&d)));
-    gate!(sink, "xunsearch(项目名非法)", "update_bulk", i, ok, e.update_bulk(std::slice::from_ref(&d)));
-    gate!(sink, "xunsearch(项目名非法)", "delete_in", i, ok, e.delete_in(OK_NAME, &ids));
-    gate!(sink, "xunsearch(项目名非法)", "delete", i, ok, e.delete(&ids));
-    gate!(sink, "xunsearch(项目名非法)", "flush", i, ok, e.flush(OK_NAME));
-    gate!(sink, "xunsearch(项目名非法)", "delete_index", i, ok, e.delete_index(OK_NAME));
+    gate!(
+        sink,
+        "xunsearch(项目名非法)",
+        "paginate",
+        i,
+        ok,
+        e.paginate(&b, 1, 10)
+    );
+    gate!(
+        sink,
+        "xunsearch(项目名非法)",
+        "update",
+        i,
+        ok,
+        e.update(std::slice::from_ref(&d))
+    );
+    gate!(
+        sink,
+        "xunsearch(项目名非法)",
+        "update_bulk",
+        i,
+        ok,
+        e.update_bulk(std::slice::from_ref(&d))
+    );
+    gate!(
+        sink,
+        "xunsearch(项目名非法)",
+        "delete_in",
+        i,
+        ok,
+        e.delete_in(OK_NAME, &ids)
+    );
+    gate!(
+        sink,
+        "xunsearch(项目名非法)",
+        "delete",
+        i,
+        ok,
+        e.delete(&ids)
+    );
+    gate!(
+        sink,
+        "xunsearch(项目名非法)",
+        "flush",
+        i,
+        ok,
+        e.flush(OK_NAME)
+    );
+    gate!(
+        sink,
+        "xunsearch(项目名非法)",
+        "delete_index",
+        i,
+        ok,
+        e.delete_index(OK_NAME)
+    );
     sink.finish();
 }
 
@@ -147,9 +343,21 @@ async fn g1_project_name_is_validated_before_connecting() {
 /// 让断言通过。基准语义见 `builder.rs` 的 `matches()`：空集合上 `any()` 恒假。
 async fn g2_cases(sink: &mut Sink, s: &Subject) {
     let _ = s.engine.update(&[doc("hit", OK_NAME)]).await; // 网络驱动上会失败，与判据无关
-    let b = SearchBuilder::new("").within(OK_NAME).where_in("tag", std::iter::empty::<i32>());
-    sink.empty(s.name, "search(空 where_in)", &s.engine.search(&b).await, "");
-    sink.empty(s.name, "paginate(空 where_in)", &s.engine.paginate(&b, 1, 10).await, "");
+    let b = SearchBuilder::new("")
+        .within(OK_NAME)
+        .where_in("tag", std::iter::empty::<i32>());
+    sink.empty(
+        s.name,
+        "search(空 where_in)",
+        &s.engine.search(&b).await,
+        "",
+    );
+    sink.empty(
+        s.name,
+        "paginate(空 where_in)",
+        &s.engine.paginate(&b, 1, 10).await,
+        "",
+    );
 }
 
 /// G3 —— 空 `where_not_in` 不过滤任何东西，也不是错误；**非空** `where_not_in` 在
@@ -158,14 +366,39 @@ async fn g3_cases(sink: &mut Sink, s: &Subject) {
     let _ = s.engine.update(&[doc("hit", OK_NAME)]).await;
     // 空 NOT IN：同一条文档必须留得住（total 不变）。null 的契约是永远空结果，对它只能
     // 验 total=0，并按例外记。
-    let b = SearchBuilder::new("").within(OK_NAME).where_not_in("tag", std::iter::empty::<i32>());
-    let (n, why) = if s.caps.never_validates { (0, WHY_NULL) } else { (1, "") };
-    sink.total_is(s.name, "search(空 where_not_in 不过滤)", &s.engine.search(&b).await, n, why);
+    let b = SearchBuilder::new("")
+        .within(OK_NAME)
+        .where_not_in("tag", std::iter::empty::<i32>());
+    let (n, why) = if s.caps.never_validates {
+        (0, WHY_NULL)
+    } else {
+        (1, "")
+    };
+    sink.total_is(
+        s.name,
+        "search(空 where_not_in 不过滤)",
+        &s.engine.search(&b).await,
+        n,
+        why,
+    );
 
     // 非空 NOT IN：xunsearch 未实现（例外），其余驱动必须能用（死地址上退化成 I/O）
-    let b = SearchBuilder::new("").within(OK_NAME).where_not_in("tag", ["x"]);
-    let (w, why) = if s.caps.no_where_not_in { (Want::Unsupported, WHY_XUN_WHERE) } else { (s.ok(), "") };
-    gate!(sink, s.name, "search(非空 where_not_in)", w, why, s.engine.search(&b));
+    let b = SearchBuilder::new("")
+        .within(OK_NAME)
+        .where_not_in("tag", ["x"]);
+    let (w, why) = if s.caps.no_where_not_in {
+        (Want::Unsupported, WHY_XUN_WHERE)
+    } else {
+        (s.ok(), "")
+    };
+    gate!(
+        sink,
+        s.name,
+        "search(非空 where_not_in)",
+        w,
+        why,
+        s.engine.search(&b)
+    );
 }
 
 /// G4 —— `take(0)` 在八个驱动上都不是错误（README：返回空 `hits`，`total` 仍是过滤后的
@@ -176,7 +409,10 @@ async fn g3_cases(sink: &mut Sink, s: &Subject) {
 async fn g4_cases(sink: &mut Sink, s: &Subject) {
     let docs: Vec<SearchDocument> = (0..12).map(|i| doc(&format!("d{i:02}"), OK_NAME)).collect();
     let _ = s.engine.update_bulk(&docs).await;
-    let r = s.engine.search(&SearchBuilder::new("").within(OK_NAME)).await;
+    let r = s
+        .engine
+        .search(&SearchBuilder::new("").within(OK_NAME))
+        .await;
     let (n, why) = match (s.caps.never_validates, s.in_process) {
         (true, _) => (0, WHY_NULL),
         (false, true) => (12, WHY_WINDOW_ALL),
@@ -185,12 +421,24 @@ async fn g4_cases(sink: &mut Sink, s: &Subject) {
     sink.total_is(s.name, "search(不传 take) 的默认窗口", &r, n, why);
 
     // take(0)：合法；hits 必须为空，total 仍是过滤后的真实总数。
-    let r = s.engine.search(&SearchBuilder::new("").within(OK_NAME).take(0)).await;
-    let (n, why) = if s.caps.never_validates { (0, WHY_NULL) } else { (12, "") };
+    let r = s
+        .engine
+        .search(&SearchBuilder::new("").within(OK_NAME).take(0))
+        .await;
+    let (n, why) = if s.caps.never_validates {
+        (0, WHY_NULL)
+    } else {
+        (12, "")
+    };
     if s.in_process {
         sink.content(s.name, "search(take(0))", &r, why, |r| {
-            (r.total != n || !r.hits.is_empty())
-                .then(|| format!("实测 total={} hits={}，期望 total={n} 且 hits 为空", r.total, r.hits.len()))
+            (r.total != n || !r.hits.is_empty()).then(|| {
+                format!(
+                    "实测 total={} hits={}，期望 total={n} 且 hits 为空",
+                    r.total,
+                    r.hits.len()
+                )
+            })
         });
     } else {
         // 死地址上 total 不可知（那 12 条根本没进后端）：只验可观测的两件事 —— 没提前报错
@@ -222,13 +470,34 @@ fn soft_expect(s: &Subject, indexless: bool) -> (Want, &'static str) {
 async fn g5_cases(sink: &mut Sink, s: &Subject) {
     let ids = vec!["x".to_string()];
     let (w, why) = soft_expect(s, false);
-    gate!(sink, s.name, "soft_delete_in(ok,[id])", w, why, s.engine.soft_delete_in(OK_NAME, &ids));
+    gate!(
+        sink,
+        s.name,
+        "soft_delete_in(ok,[id])",
+        w,
+        why,
+        s.engine.soft_delete_in(OK_NAME, &ids)
+    );
     let (w, why) = soft_expect(s, true);
-    gate!(sink, s.name, "soft_delete([id])", w, why, s.engine.soft_delete(&ids));
+    gate!(
+        sink,
+        s.name,
+        "soft_delete([id])",
+        w,
+        why,
+        s.engine.soft_delete(&ids)
+    );
     // only_trashed 是 search 侧过滤，四个 HTTP 驱动**支持**它（indexless=false）
     let (w, why) = soft_expect(s, false);
     let b = SearchBuilder::new("").within(OK_NAME).only_trashed();
-    gate!(sink, s.name, "search(only_trashed)", w, why, s.engine.search(&b));
+    gate!(
+        sink,
+        s.name,
+        "search(only_trashed)",
+        w,
+        why,
+        s.engine.search(&b)
+    );
 }
 
 /// G6 —— 删除是幂等的：删不存在的 id / 索引都是 `Ok`（README 的索引生命周期把
@@ -237,13 +506,52 @@ async fn g5_cases(sink: &mut Sink, s: &Subject) {
 /// 进程内驱动可观测；网络驱动在死地址上只能确认「没有提前报错」。
 async fn g6_cases(sink: &mut Sink, s: &Subject) {
     let missing = vec!["no-such-id".to_string()];
-    let (w, why) = if s.caps.never_validates { (Want::Ok, WHY_NULL) } else { (s.ok(), "") };
-    gate!(sink, s.name, "delete([不存在的 id])", w, why, s.engine.delete(&missing));
-    gate!(sink, s.name, "delete_in(ok,[不存在的 id])", w, why, s.engine.delete_in(OK_NAME, &missing));
-    gate!(sink, s.name, "delete_bulk(ok,[不存在的 id])", w, why, s.engine.delete_bulk(OK_NAME, &missing));
-    gate!(sink, s.name, "delete_index(不存在的索引)", w, why, s.engine.delete_index("no_such_index"));
+    let (w, why) = if s.caps.never_validates {
+        (Want::Ok, WHY_NULL)
+    } else {
+        (s.ok(), "")
+    };
+    gate!(
+        sink,
+        s.name,
+        "delete([不存在的 id])",
+        w,
+        why,
+        s.engine.delete(&missing)
+    );
+    gate!(
+        sink,
+        s.name,
+        "delete_in(ok,[不存在的 id])",
+        w,
+        why,
+        s.engine.delete_in(OK_NAME, &missing)
+    );
+    gate!(
+        sink,
+        s.name,
+        "delete_bulk(ok,[不存在的 id])",
+        w,
+        why,
+        s.engine.delete_bulk(OK_NAME, &missing)
+    );
+    gate!(
+        sink,
+        s.name,
+        "delete_index(不存在的索引)",
+        w,
+        why,
+        s.engine.delete_index("no_such_index")
+    );
     let (w, why) = soft_expect(s, false);
-    gate!(sink, s.name, "soft_delete_in(ok,[不存在的 id])", w, why, s.engine.soft_delete_in(OK_NAME, &missing));
+    gate!(
+        sink,
+        s.name,
+        "soft_delete_in(ok,[不存在的 id])",
+        w,
+        why,
+        s.engine.soft_delete_in(OK_NAME, &missing)
+    );
 }
 
 /// 字段名判据：把字段名拼进表达式的驱动必须拒绝；没有拼接点的驱动只要求「不是
@@ -269,17 +577,61 @@ fn field_expect(s: &Subject) -> (Want, &'static str) {
 async fn g7_cases(sink: &mut Sink, s: &Subject) {
     let e = &s.engine;
     let (w, why) = field_expect(s);
-    gate!(sink, s.name, "search(where_field 非法字段名)", w, why,
-        e.search(&SearchBuilder::new("").within(OK_NAME).where_field(BAD_FIELD, 1)));
-    gate!(sink, s.name, "search(where_in 非法字段名)", w, why,
-        e.search(&SearchBuilder::new("").within(OK_NAME).where_in(BAD_FIELD, [1])));
-    gate!(sink, s.name, "search(where_not_in 非法字段名)", w, why,
-        e.search(&SearchBuilder::new("").within(OK_NAME).where_not_in(BAD_FIELD, [1])));
+    gate!(
+        sink,
+        s.name,
+        "search(where_field 非法字段名)",
+        w,
+        why,
+        e.search(
+            &SearchBuilder::new("")
+                .within(OK_NAME)
+                .where_field(BAD_FIELD, 1)
+        )
+    );
+    gate!(
+        sink,
+        s.name,
+        "search(where_in 非法字段名)",
+        w,
+        why,
+        e.search(
+            &SearchBuilder::new("")
+                .within(OK_NAME)
+                .where_in(BAD_FIELD, [1])
+        )
+    );
+    gate!(
+        sink,
+        s.name,
+        "search(where_not_in 非法字段名)",
+        w,
+        why,
+        e.search(
+            &SearchBuilder::new("")
+                .within(OK_NAME)
+                .where_not_in(BAD_FIELD, [1])
+        )
+    );
     // order_by：algolia 的排序要预建 replica index，`order_by` 被**忽略**（README 驱动表）
     // —— 字段名没有拼接点，也就没有校验可谈。
-    let (w, why) = if s.caps.ignores_order { (s.ok(), WHY_ALGOLIA_ORDER) } else { field_expect(s) };
-    gate!(sink, s.name, "search(order_by 非法字段名)", w, why,
-        e.search(&SearchBuilder::new("").within(OK_NAME).order_by(BAD_FIELD, false)));
+    let (w, why) = if s.caps.ignores_order {
+        (s.ok(), WHY_ALGOLIA_ORDER)
+    } else {
+        field_expect(s)
+    };
+    gate!(
+        sink,
+        s.name,
+        "search(order_by 非法字段名)",
+        w,
+        why,
+        e.search(
+            &SearchBuilder::new("")
+                .within(OK_NAME)
+                .order_by(BAD_FIELD, false)
+        )
+    );
 }
 
 /// G8 —— `flush` 在八个驱动上都校验索引名。
@@ -290,11 +642,25 @@ async fn g7_cases(sink: &mut Sink, s: &Subject) {
 /// 的后果是删库。所以保留名必须一个不漏地被拒（null 也包含在内：它没覆写 flush）。
 async fn g8_cases(sink: &mut Sink, s: &Subject) {
     for name in BAD_NAMES {
-        gate!(sink, s.name, &format!("flush({name:?})"), Want::Index, "", s.engine.flush(name));
+        gate!(
+            sink,
+            s.name,
+            &format!("flush({name:?})"),
+            Want::Index,
+            "",
+            s.engine.flush(name)
+        );
     }
     // 合法名字的另一半：进程内驱动必须 Ok（网络驱动在死地址上是 I/O，不可观测）。
     if s.in_process {
-        gate!(sink, s.name, "flush(合法名)", Want::Ok, "", s.engine.flush(OK_NAME));
+        gate!(
+            sink,
+            s.name,
+            "flush(合法名)",
+            Want::Ok,
+            "",
+            s.engine.flush(OK_NAME)
+        );
     }
 }
 

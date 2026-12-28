@@ -37,7 +37,11 @@ pub(crate) fn build_filter_by(builder: &SearchBuilder) -> crate::Result<Option<S
     }
     for (field, values) in &builder.where_ins {
         crate::validate_field_name(field)?;
-        let list = values.iter().map(filter_value).collect::<Vec<_>>().join(", ");
+        let list = values
+            .iter()
+            .map(filter_value)
+            .collect::<Vec<_>>()
+            .join(", ");
         parts.push(format!("{}:=[{}]", field, list));
     }
     for (field, values) in &builder.where_not_ins {
@@ -45,7 +49,11 @@ pub(crate) fn build_filter_by(builder: &SearchBuilder) -> crate::Result<Option<S
             continue; // 空 NOT IN 集合 = 无过滤（Collection 语义，与 Algolia 一致）
         }
         crate::validate_field_name(field)?;
-        let list = values.iter().map(filter_value).collect::<Vec<_>>().join(", ");
+        let list = values
+            .iter()
+            .map(filter_value)
+            .collect::<Vec<_>>()
+            .join(", ");
         parts.push(format!("{}:!=[{}]", field, list));
     }
     match builder.trashed {
@@ -71,7 +79,11 @@ fn build_sort_by(builder: &SearchBuilder) -> crate::Result<Option<String>> {
     for o in &builder.orders {
         // 同 filter_by：`sort_by` 也是 `field:asc` 文本拼接，字段名要校验。
         crate::validate_field_name(&o.field)?;
-        parts.push(format!("{}:{}", o.field, if o.desc { "desc" } else { "asc" }));
+        parts.push(format!(
+            "{}:{}",
+            o.field,
+            if o.desc { "desc" } else { "asc" }
+        ));
     }
     Ok(Some(parts.join(",")))
 }
@@ -160,7 +172,10 @@ pub(crate) fn parse_search_response(raw: &Value) -> SearchResult {
 fn hit_from_response(hit: &Value) -> Option<SearchHit> {
     let document = hit.get("document")?;
     let id = document.get("id")?;
-    let id = id.as_str().map(str::to_string).unwrap_or_else(|| id.to_string());
+    let id = id
+        .as_str()
+        .map(str::to_string)
+        .unwrap_or_else(|| id.to_string());
     Some(SearchHit {
         id,
         score: None,
@@ -187,7 +202,11 @@ pub(crate) fn check_status(
 }
 
 /// 非 2xx → Backend；否则逐行检查 import 结果，`success:false` 的行报错。
-pub(crate) fn check_import(status: &reqwest::StatusCode, path: &str, text: &str) -> crate::Result<()> {
+pub(crate) fn check_import(
+    status: &reqwest::StatusCode,
+    path: &str,
+    text: &str,
+) -> crate::Result<()> {
     check_status("POST", path, status, text)?;
     for line in text.lines() {
         let line = line.trim();
@@ -196,7 +215,10 @@ pub(crate) fn check_import(status: &reqwest::StatusCode, path: &str, text: &str)
         }
         let row: Value = serde_json::from_str(line)?;
         if row.get("success").and_then(Value::as_bool) == Some(false) {
-            let err = row.get("error").and_then(Value::as_str).unwrap_or("unknown error");
+            let err = row
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown error");
             return Err(crate::ScoutError::Backend(format!(
                 "{} -> import failed: {}",
                 path, err
@@ -212,8 +234,12 @@ mod tests {
 
     #[test]
     fn filter_by_clauses() {
-        let builder = SearchBuilder::new("").where_field("title", "a").where_field("count", 5)
-            .where_field("active", true).where_in("tag", ["x", "y"]).where_not_in("tag", ["z"]);
+        let builder = SearchBuilder::new("")
+            .where_field("title", "a")
+            .where_field("count", 5)
+            .where_field("active", true)
+            .where_in("tag", ["x", "y"])
+            .where_not_in("tag", ["z"]);
         assert_eq!(
             build_filter_by(&builder).unwrap().unwrap(),
             r#"title:="a" && count:=5 && active:=true && tag:=["x", "y"] && tag:!=["z"] && __soft_deleted:!=true"#
@@ -222,12 +248,20 @@ mod tests {
 
     #[test]
     fn filter_by_trashed_variants() {
-        assert_eq!(build_filter_by(&SearchBuilder::new("")).unwrap().unwrap(), "__soft_deleted:!=true");
         assert_eq!(
-            build_filter_by(&SearchBuilder::new("").only_trashed()).unwrap().unwrap(),
+            build_filter_by(&SearchBuilder::new("")).unwrap().unwrap(),
+            "__soft_deleted:!=true"
+        );
+        assert_eq!(
+            build_filter_by(&SearchBuilder::new("").only_trashed())
+                .unwrap()
+                .unwrap(),
             "__soft_deleted:=true"
         );
-        assert_eq!(build_filter_by(&SearchBuilder::new("").with_trashed()).unwrap(), None);
+        assert_eq!(
+            build_filter_by(&SearchBuilder::new("").with_trashed()).unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -246,7 +280,9 @@ mod tests {
         let b = SearchBuilder::new("").order_by("price:asc,__soft_deleted", true);
         assert!(search_params(&b, 0, 10).is_err());
         // 合法字段名不受影响：点号（嵌套）与中文列名照常。
-        let ok = SearchBuilder::new("").where_field("author.name", "x").order_by("价格", false);
+        let ok = SearchBuilder::new("")
+            .where_field("author.name", "x")
+            .order_by("价格", false);
         assert_eq!(
             build_filter_by(&ok).unwrap().unwrap(),
             r#"author.name:="x" && __soft_deleted:!=true"#
@@ -264,10 +300,14 @@ mod tests {
 
     #[test]
     fn search_params_build() {
-        let builder = SearchBuilder::new("needle").where_field("active", true)
-            .order_by("price", true).option("query_by", "title,body");
-        let map: std::collections::HashMap<String, String> =
-            search_params(&builder, 2, 10).unwrap().into_iter().collect();
+        let builder = SearchBuilder::new("needle")
+            .where_field("active", true)
+            .order_by("price", true)
+            .option("query_by", "title,body");
+        let map: std::collections::HashMap<String, String> = search_params(&builder, 2, 10)
+            .unwrap()
+            .into_iter()
+            .collect();
         assert_eq!(map["q"], "needle");
         assert_eq!(map["query_by"], "title,body");
         assert_eq!(map["filter_by"], "active:=true && __soft_deleted:!=true");
@@ -283,8 +323,14 @@ mod tests {
     fn offset_limit_keeps_skip_remainder() {
         // 回归：skip 曾按 skip/per_page+1 折算成页，15 % 10 的余数被丢掉，
         // .skip(15).take(10) 返回 10–19 而不是 Collection 的 15–24。
-        assert_eq!(offset_limit(&SearchBuilder::new("").skip(15).take(10)), (15, 10));
-        assert_eq!(offset_limit(&SearchBuilder::new("").skip(25).take(7)), (25, 7));
+        assert_eq!(
+            offset_limit(&SearchBuilder::new("").skip(15).take(10)),
+            (15, 10)
+        );
+        assert_eq!(
+            offset_limit(&SearchBuilder::new("").skip(25).take(7)),
+            (25, 7)
+        );
         assert_eq!(offset_limit(&SearchBuilder::new("")), (0, 10));
     }
 
@@ -300,7 +346,10 @@ mod tests {
     #[test]
     fn search_params_omit_q_and_filter_when_empty() {
         let map: std::collections::HashMap<String, String> =
-            search_params(&SearchBuilder::new("").with_trashed(), 1, 10).unwrap().into_iter().collect();
+            search_params(&SearchBuilder::new("").with_trashed(), 1, 10)
+                .unwrap()
+                .into_iter()
+                .collect();
         assert!(!map.contains_key("q"));
         assert!(!map.contains_key("query_by"));
         assert!(!map.contains_key("filter_by"));
@@ -319,7 +368,10 @@ mod tests {
         assert_eq!(result.total, 3);
         assert_eq!(result.hits[0].id, "1");
         assert_eq!(result.hits[0].source["title"], "a");
-        assert_eq!(result.hits[0].highlight.as_ref().unwrap()["title"], "<mark>a</mark>");
+        assert_eq!(
+            result.hits[0].highlight.as_ref().unwrap()["title"],
+            "<mark>a</mark>"
+        );
         assert_eq!(result.hits[1].highlight, None);
     }
 
@@ -368,5 +420,4 @@ mod tests {
         let f = build_filter_by(&b).unwrap().unwrap_or_default();
         assert!(!f.contains("cat:!="), "空 NOT IN 不该下发: {f:?}");
     }
-
 }

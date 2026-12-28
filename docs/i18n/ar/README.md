@@ -70,7 +70,7 @@ let result = engine.search(
 
 ```
 rust-scout/
-├── Cargo.toml              # التبعيات وإعلانات feature (default = []، بلا اعتماديات)
+├── Cargo.toml              # التبعيات وإعلانات feature (default = []، الاعتماديات الأساسية: serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # جذر crate: تصدير الوحدات + إعادة تصدير الأنواع العامة حسب feature
 │   │
@@ -146,8 +146,8 @@ rust-scout/
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # للمثال فقط
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # للمثال فقط
 ```
 
 ### 2. مثال أدنى (محرك الذاكرة الافتراضي)
@@ -274,7 +274,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | البند | CollectionEngine (الافتراضي) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| التبعيات | serde / thiserror فقط | reqwest (عند تفعيل الميزة) |
+| التبعيات | serde / serde_json / thiserror فقط | reqwest (عند تفعيل الميزة) |
 | البحث النصي الكامل | مطابقة سلاسل فرعية بعد التسلسل | `query_string` |
 | التصفية | matches() في الذاكرة | term / terms / must_not |
 | الفرز | sort_hits() في الذاكرة | مصفوفة sort |

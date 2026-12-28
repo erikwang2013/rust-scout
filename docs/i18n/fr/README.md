@@ -71,7 +71,7 @@ La moitié basse du schéma compare le comportement des quatre familles de pilot
 
 ```
 rust-scout/
-├── Cargo.toml              # dépendances + features (default = [], zéro dépendance)
+├── Cargo.toml              # dépendances + features (default = [], dépendances de base : serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # racine du crate : exports de modules + ré-exports derrière feature
 │   │
@@ -149,8 +149,8 @@ Deux alignements sémantiques délibérés :
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # exemple uniquement
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # exemple uniquement
 ```
 
 ### 2. Exemple minimal (pilote mémoire par défaut)
@@ -276,7 +276,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | Critère | CollectionEngine (défaut) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| Dépendances | serde / thiserror uniquement | reqwest (feature activée) |
+| Dépendances | serde / serde_json / thiserror uniquement | reqwest (feature activée) |
 | Plein texte | Correspondance de sous-chaînes sérialisées | `query_string` |
 | Filtrage | matches() en mémoire | term / terms / must_not |
 | Tri | sort_hits() en mémoire | tableau sort |

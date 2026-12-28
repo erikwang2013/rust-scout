@@ -78,7 +78,7 @@ let result = engine.search(
 
 ```
 rust-scout/
-├── Cargo.toml              # 依赖与 feature 声明（默认 default = []，零依赖）
+├── Cargo.toml              # 依赖与 feature 声明（默认 default = []，核心依赖 serde / serde_json / thiserror）
 ├── src/
 │   ├── lib.rs              # crate 根：模块导出 + feature 门控的公开类型再导出
 │   │
@@ -166,8 +166,8 @@ rust-scout/
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # 示例需要；meilisearch / algolia 的任务轮询也依赖 tokio 定时器
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # 示例需要；meilisearch / algolia 的任务轮询也依赖 tokio 定时器
 ```
 
 ### 2. 最小示例（默认内存驱动）
@@ -296,7 +296,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | 对照项 | CollectionEngine（默认） | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| 依赖 | 仅 serde / thiserror | reqwest 异步 client（feature 启用） |
+| 依赖 | 仅 serde / serde_json / thiserror | reqwest 异步 client（feature 启用） |
 | 全文 | 序列化子串匹配 | `query_string` |
 | 过滤 | 内存 matches() | term / terms / must_not |
 | 排序 | 内存 sort_hits() | sort 数组 |

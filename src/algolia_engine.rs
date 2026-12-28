@@ -83,7 +83,9 @@ impl AlgoliaEngine {
         // 校验先于任何 I/O：带 userinfo 的 host 一旦请求失败，reqwest 的错误
         // Display 会把完整 URL（含密码）拼进日志。
         crate::validate_host(base)?;
-        let mut request = self.client.request(method.clone(), format!("{}{}", base, path));
+        let mut request = self
+            .client
+            .request(method.clone(), format!("{}{}", base, path));
         request = request.header("X-Algolia-Application-Id", &self.app_id);
         request = request.header("X-Algolia-API-Key", &self.api_key);
         if let Some(body) = body {
@@ -149,7 +151,11 @@ impl AlgoliaEngine {
                 continue; // 空 IN 集合 = 不匹配任何，由 search/paginate 短路
             }
             crate::validate_field_name(field)?;
-            let ors = values.iter().map(Self::filter_value).collect::<Vec<_>>().join(" OR ");
+            let ors = values
+                .iter()
+                .map(Self::filter_value)
+                .collect::<Vec<_>>()
+                .join(" OR ");
             parts.push(format!("({}: {})", field, ors));
         }
         for (field, values) in &builder.where_not_ins {
@@ -157,7 +163,11 @@ impl AlgoliaEngine {
                 continue; // 空 NOT IN 集合 = 无过滤（Collection 语义）
             }
             crate::validate_field_name(field)?;
-            let ors = values.iter().map(Self::filter_value).collect::<Vec<_>>().join(" OR ");
+            let ors = values
+                .iter()
+                .map(Self::filter_value)
+                .collect::<Vec<_>>()
+                .join(" OR ");
             parts.push(format!("NOT ({}: {})", field, ors));
         }
         match builder.trashed {
@@ -292,7 +302,9 @@ impl AlgoliaEngine {
         }
         let path = format!("/1/indexes/{}/batch", percent_encode(index));
         let body = serde_json::json!({"requests": requests});
-        let task = self.request(reqwest::Method::POST, &path, Some(body)).await?;
+        let task = self
+            .request(reqwest::Method::POST, &path, Some(body))
+            .await?;
         self.await_task(index, &task).await
     }
 }
@@ -312,9 +324,7 @@ impl Engine for AlgoliaEngine {
         Box::pin(async move {
             let requests: Vec<Value> = ids
                 .iter()
-                .map(|id| {
-                    serde_json::json!({"action": "deleteObject", "body": {"objectID": id}})
-                })
+                .map(|id| serde_json::json!({"action": "deleteObject", "body": {"objectID": id}}))
                 .collect();
             self.batch(index, requests).await
         })
@@ -339,9 +349,15 @@ impl Engine for AlgoliaEngine {
         Box::pin(async move {
             let body = Self::search_body(builder, offset, limit.max(1))?;
             let path = format!("/1/indexes/{}/query", percent_encode(index));
-            let raw = self.request(reqwest::Method::POST, &path, Some(body)).await?;
+            let raw = self
+                .request(reqwest::Method::POST, &path, Some(body))
+                .await?;
             let result = Self::parse_search_response(&raw);
-            Ok(if want_none { result.without_hits() } else { result })
+            Ok(if want_none {
+                result.without_hits()
+            } else {
+                result
+            })
         })
     }
 
@@ -353,8 +369,8 @@ impl Engine for AlgoliaEngine {
     ) -> EngineFuture<'a, SearchResult> {
         let per_page = per_page.max(1);
         let offset = Self::page_offset(page, per_page); // 页 N → 第 (N-1)*per_page 条
-        // 索引名校验先于短路，理由同 search：否则 within("_all") 配空 where_in 会
-        // 返回 Ok(空结果) 而不是 InvalidIndexName —— 两个入口必须同行为。
+                                                        // 索引名校验先于短路，理由同 search：否则 within("_all") 配空 where_in 会
+                                                        // 返回 Ok(空结果) 而不是 InvalidIndexName —— 两个入口必须同行为。
         let index = builder.index.as_deref().unwrap_or("default");
         if let Err(e) = crate::validate_index_name(index) {
             return Box::pin(async move { Err(e) });
@@ -366,7 +382,9 @@ impl Engine for AlgoliaEngine {
         Box::pin(async move {
             let body = Self::search_body(builder, offset, per_page)?;
             let path = format!("/1/indexes/{}/query", percent_encode(index));
-            let raw = self.request(reqwest::Method::POST, &path, Some(body)).await?;
+            let raw = self
+                .request(reqwest::Method::POST, &path, Some(body))
+                .await?;
             Ok(Self::parse_search_response(&raw))
         })
     }
@@ -390,12 +408,16 @@ impl Engine for AlgoliaEngine {
             if status == reqwest::StatusCode::NOT_FOUND {
                 // Algolia 索引首次写入时自动创建：先 PUT 空索引再重设 settings。
                 let create_path = format!("/1/indexes/{}", percent_encode(index));
-                let (status, text) =
-                    self.raw(reqwest::Method::PUT, &create_path, None, None).await?;
+                let (status, text) = self
+                    .raw(reqwest::Method::PUT, &create_path, None, None)
+                    .await?;
                 if !status.is_success() {
                     return Err(crate::ScoutError::Backend(format!(
                         "{} {} -> {}: {}",
-                        reqwest::Method::PUT, create_path, status, text
+                        reqwest::Method::PUT,
+                        create_path,
+                        status,
+                        text
                     )));
                 }
                 let (status, text) = self
@@ -409,13 +431,19 @@ impl Engine for AlgoliaEngine {
                 if !status.is_success() {
                     return Err(crate::ScoutError::Backend(format!(
                         "{} {} -> {}: {}",
-                        reqwest::Method::PUT, settings_path, status, text
+                        reqwest::Method::PUT,
+                        settings_path,
+                        status,
+                        text
                     )));
                 }
             } else if !status.is_success() {
                 return Err(crate::ScoutError::Backend(format!(
                     "{} {} -> {}: {}",
-                    reqwest::Method::PUT, settings_path, status, text
+                    reqwest::Method::PUT,
+                    settings_path,
+                    status,
+                    text
                 )));
             }
             Ok(())
@@ -433,7 +461,10 @@ impl Engine for AlgoliaEngine {
             if !status.is_success() {
                 return Err(crate::ScoutError::Backend(format!(
                     "{} {} -> {}: {}",
-                    reqwest::Method::DELETE, path, status, text
+                    reqwest::Method::DELETE,
+                    path,
+                    status,
+                    text
                 )));
             }
             Ok(())
@@ -501,7 +532,9 @@ impl Engine for AlgoliaEngine {
             crate::validate_index_name(from)?;
             crate::validate_index_name(to)?;
             let path = format!("/1/indexes/{}/operation", percent_encode(from));
-            let task = self.request(reqwest::Method::POST, &path, Some(Self::reindex_body(to))).await?;
+            let task = self
+                .request(reqwest::Method::POST, &path, Some(Self::reindex_body(to)))
+                .await?;
             // 复制同样是任务制，等它发布完目标索引才搜得到。任务挂在**目标**索引上
             // ——官方客户端 `replaceAllObjects` 里 copy 就是拿 destination 的名字
             // 去 `waitForTask` 的（`/1/indexes/{index}/task/{taskID}` 认索引名）。

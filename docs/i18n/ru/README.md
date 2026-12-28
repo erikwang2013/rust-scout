@@ -78,7 +78,7 @@ let result = engine.search(
 
 ```
 rust-scout/
-├── Cargo.toml              # зависимости и features (default = [], без зависимостей)
+├── Cargo.toml              # зависимости и features (default = [], базовые зависимости: serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # корень crate: экспорт модулей + реэкспорт публичных типов под feature
 │   │
@@ -155,8 +155,8 @@ rust-scout/
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # только для примера
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # только для примера
 ```
 
 ### 2. Минимальный пример (драйвер в памяти по умолчанию)
@@ -283,7 +283,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | Пункт | CollectionEngine (по умолчанию) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| Зависимости | только serde / thiserror | reqwest (при включённой feature) |
+| Зависимости | только serde / serde_json / thiserror | reqwest (при включённой feature) |
 | Полный текст | Сопоставление подстрок по сериализации | `query_string` |
 | Фильтрация | matches() в памяти | term / terms / must_not |
 | Сортировка | sort_hits() в памяти | массив sort |

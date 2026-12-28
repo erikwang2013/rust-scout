@@ -69,7 +69,11 @@ where
     let search_frames = Arc::new(Mutex::new(Vec::new()));
     spawn_accept(search_listener, search_handler, search_frames.clone());
     spawn_accept(index_listener, index_handler, index_frames.clone());
-    (format!("127.0.0.1:{}", search_port - 1), index_frames, search_frames)
+    (
+        format!("127.0.0.1:{}", search_port - 1),
+        index_frames,
+        search_frames,
+    )
 }
 
 fn spawn_accept<H, F>(listener: TcpListener, handler: H, frames: Arc<Mutex<Vec<Frame>>>)

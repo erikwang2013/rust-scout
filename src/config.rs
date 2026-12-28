@@ -187,10 +187,7 @@ pub fn validate_index_name(index: &str) -> crate::Result<()> {
 /// 校验失败时错误信息**不回显**原 host —— 回显就等于换个地方泄漏。
 pub fn validate_host(host: &str) -> crate::Result<()> {
     let authority = host.split_once("://").map_or(host, |(_, rest)| rest);
-    let authority = authority
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or_default();
+    let authority = authority.split(['/', '?', '#']).next().unwrap_or_default();
     if authority.contains('@') {
         return Err(crate::ScoutError::InvalidHost(
             "host 内嵌了 userinfo（`user:pass@`），请求失败时密码会随 URL 进日志 —— \
@@ -245,11 +242,9 @@ pub fn validate_field_name(field: &str) -> crate::Result<()> {
     feature = "algolia"
 ))]
 pub fn same_origin_redirect_policy() -> reqwest::redirect::Policy {
-    reqwest::redirect::Policy::custom(|attempt| {
-        match attempt.previous().first() {
-            Some(first) if same_origin(first, attempt.url()) => attempt.follow(),
-            _ => attempt.stop(),
-        }
+    reqwest::redirect::Policy::custom(|attempt| match attempt.previous().first() {
+        Some(first) if same_origin(first, attempt.url()) => attempt.follow(),
+        _ => attempt.stop(),
     })
 }
 
@@ -359,7 +354,10 @@ mod tests {
         // 跨 host
         assert!(!same_origin(&u("https://a.com/x"), &u("https://b.com/y")));
         // 同 host 不同端口：只比 host_str() 会漏掉这个
-        assert!(!same_origin(&u("https://a.com/x"), &u("https://a.com:8443/y")));
+        assert!(!same_origin(
+            &u("https://a.com/x"),
+            &u("https://a.com:8443/y")
+        ));
         assert!(!same_origin(
             &u("http://127.0.0.1:8080/x"),
             &u("http://127.0.0.1:9090/y")
@@ -403,7 +401,11 @@ mod tests {
         }
         // 非前导位置的同名字符仍然合法，别把正常名字一起禁掉
         for good in ["my_index", "a-b", "books-2024", "c#1", "a~b", "中文索引"] {
-            assert!(validate_index_name(good).is_ok(), "should accept {:?}", good);
+            assert!(
+                validate_index_name(good).is_ok(),
+                "should accept {:?}",
+                good
+            );
         }
     }
 

@@ -155,8 +155,13 @@ impl DatabaseEngine {
             let mut fields: serde_json::Map<String, serde_json::Value> =
                 serde_json::from_str(&data)?;
             fields.insert("__soft_deleted".to_string(), serde_json::Value::Bool(true));
-            sqlx::query("UPDATE scout_documents SET data = ? WHERE id = ?")
-                .bind(serde_json::to_string(&fields)?)
+            // searchable 必须跟着 data 一起更新：否则查 "__soft_deleted" 时
+            // LIKE 粗筛会把刚软删的行漏掉（collection 能搜到，database 返回 0）。
+            let data = serde_json::to_string(&fields)?;
+            let searchable = data.to_lowercase();
+            sqlx::query("UPDATE scout_documents SET data = ?, searchable = ? WHERE id = ?")
+                .bind(&data)
+                .bind(&searchable)
                 .bind(id)
                 .execute(&mut *tx)
                 .await?;
@@ -211,21 +216,28 @@ impl DatabaseEngine {
         // take(2) 时 SQL 取回前 2 条再被内存滤掉，结果是 0 条，而 CollectionEngine
         // 返回 1 条。改成与 CollectionEngine::selected 同序：先粗筛取回 → 内存过滤
         // → 排序 → 取 total → 最后才切 skip/take。
-        let mut fetch_sql =
-            String::from("SELECT id, data FROM scout_documents WHERE index_name = ?");
-        if like {
-            fetch_sql.push_str(" AND searchable LIKE ? ESCAPE '\\'");
-        }
-
+        // 两条查询都是静态字面量（sqlx 0.9 的 SqlSafeStr 只接受 &'static str，
+        // 也顺便保证 SQL 文本不拼任何外部输入）。
+        //
         // LIKE 的通配符必须转义成字面量：不转义时查 "50%" 会变成 "50 后跟任意"，
         // 粗筛放过额外行，而这些行不计入 hits（内存 matches() 会滤掉）。转义后
         // 与 CollectionEngine 的 contains() 字面匹配语义才对得上。
-        let pattern = format!("%{}%", escape_like(&q));
-        let mut fetch_query = sqlx::query(&fetch_sql).bind(index);
-        if like {
-            fetch_query = fetch_query.bind(&pattern);
-        }
-        let rows = fetch_query.fetch_all(&pool).await?;
+        let rows = if like {
+            let pattern = format!("%{}%", escape_like(&q));
+            sqlx::query(
+                "SELECT id, data FROM scout_documents \
+                 WHERE index_name = ? AND searchable LIKE ? ESCAPE '\\'",
+            )
+            .bind(index)
+            .bind(&pattern)
+            .fetch_all(&pool)
+            .await?
+        } else {
+            sqlx::query("SELECT id, data FROM scout_documents WHERE index_name = ?")
+                .bind(index)
+                .fetch_all(&pool)
+                .await?
+        };
 
         let docs: Vec<SearchDocument> = rows
             .into_iter()
@@ -245,7 +257,10 @@ impl DatabaseEngine {
             .filter(|doc| builder.matches(doc))
             .collect();
         let cmp = |a: &&SearchDocument, b: &&SearchDocument| {
-            builder.sort_cmp((Some(&a.fields), a.id.as_str()), (Some(&b.fields), b.id.as_str()))
+            builder.sort_cmp(
+                (Some(&a.fields), a.id.as_str()),
+                (Some(&b.fields), b.id.as_str()),
+            )
         };
 
         // 与 CollectionEngine::selected 一致：total 是**过滤后**的命中总数，
@@ -384,24 +399,30 @@ impl Engine for DatabaseEngine {
             // 一个事务包住 SELECT+UPDATE 循环（理由同 soft_delete_impl）。
             let mut tx = pool.begin().await?;
             for id in ids {
-                let row = sqlx::query(
-                    "SELECT data FROM scout_documents WHERE index_name = ? AND id = ?",
-                )
-                .bind(index)
-                .bind(id)
-                .fetch_optional(&mut *tx)
-                .await?;
+                let row =
+                    sqlx::query("SELECT data FROM scout_documents WHERE index_name = ? AND id = ?")
+                        .bind(index)
+                        .bind(id)
+                        .fetch_optional(&mut *tx)
+                        .await?;
                 let Some(row) = row else { continue };
                 let data: String = row.try_get("data")?;
                 let mut fields: serde_json::Map<String, serde_json::Value> =
                     serde_json::from_str(&data)?;
                 fields.insert("__soft_deleted".to_string(), serde_json::Value::Bool(true));
-                sqlx::query("UPDATE scout_documents SET data = ? WHERE index_name = ? AND id = ?")
-                    .bind(serde_json::to_string(&fields)?)
-                    .bind(index)
-                    .bind(id)
-                    .execute(&mut *tx)
-                    .await?;
+                // 同 soft_delete_impl：data 与 searchable 必须同步更新。
+                let data = serde_json::to_string(&fields)?;
+                let searchable = data.to_lowercase();
+                sqlx::query(
+                    "UPDATE scout_documents SET data = ?, searchable = ? \
+                     WHERE index_name = ? AND id = ?",
+                )
+                .bind(&data)
+                .bind(&searchable)
+                .bind(index)
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
             }
             tx.commit().await?;
             Ok(())

@@ -72,7 +72,7 @@ La mitad inferior compara cómo se comportan las cuatro familias de drivers en c
 
 ```
 rust-scout/
-├── Cargo.toml              # dependencias + features (default = [], sin dependencias)
+├── Cargo.toml              # dependencias + features (default = [], dependencias base: serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # raíz del crate: export de módulos + re-export tras feature
 │   │
@@ -149,8 +149,8 @@ Dos alineaciones semánticas deliberadas:
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # solo para el ejemplo
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # solo para el ejemplo
 ```
 
 ### 2. Ejemplo mínimo (driver en memoria por defecto)
@@ -278,7 +278,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | Ítem | CollectionEngine (por defecto) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| Dependencias | solo serde / thiserror | reqwest (con feature) |
+| Dependencias | solo serde / serde_json / thiserror | reqwest (con feature) |
 | Texto completo | Coincidencia por subcadenas serializadas | `query_string` |
 | Filtrado | matches() en memoria | term / terms / must_not |
 | Orden | sort_hits() en memoria | array sort |

@@ -46,11 +46,7 @@ impl Engine for NullEngine {
         Box::pin(async move { Ok(SearchResult::default()) })
     }
 
-    fn create_index<'a>(
-        &'a self,
-        _index: &'a str,
-        _settings: Value,
-    ) -> EngineFuture<'a, ()> {
+    fn create_index<'a>(&'a self, _index: &'a str, _settings: Value) -> EngineFuture<'a, ()> {
         Box::pin(async move { Ok(()) })
     }
 
@@ -88,7 +84,10 @@ mod tests {
     #[tokio::test]
     async fn search_returns_empty() {
         let engine = NullEngine::new();
-        let result = engine.search(&SearchBuilder::new("anything")).await.unwrap();
+        let result = engine
+            .search(&SearchBuilder::new("anything"))
+            .await
+            .unwrap();
         assert_eq!(result.total, 0);
         assert!(result.hits.is_empty());
 
@@ -114,5 +113,4 @@ mod tests {
             .await
             .unwrap();
     }
-
 }

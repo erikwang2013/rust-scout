@@ -59,7 +59,9 @@ impl TypesenseEngine {
         // 校验先于任何 I/O：带 userinfo 的 host 一旦请求失败，reqwest 的错误
         // Display 会把完整 URL（含密码）拼进日志。
         crate::validate_host(&self.host)?;
-        let mut request = self.client.request(method.clone(), format!("{}{}", self.host, path));
+        let mut request = self
+            .client
+            .request(method.clone(), format!("{}{}", self.host, path));
         if let Some(api_key) = &self.api_key {
             request = request.header("X-TYPESENSE-API-KEY", api_key);
         }
@@ -80,7 +82,9 @@ impl TypesenseEngine {
 
     /// DELETE 请求；404 视为成功（文档/集合不存在）。
     async fn delete_ok(&self, path: &str, query: Option<&[(String, String)]>) -> crate::Result<()> {
-        let (status, text) = self.raw(reqwest::Method::DELETE, path, query, None, None).await?;
+        let (status, text) = self
+            .raw(reqwest::Method::DELETE, path, query, None, None)
+            .await?;
         if status == reqwest::StatusCode::NOT_FOUND {
             return Ok(());
         }
@@ -99,7 +103,13 @@ impl TypesenseEngine {
             ]
         });
         let (status, text) = self
-            .raw(reqwest::Method::PUT, &path, None, Some(body.to_string()), Some("application/json"))
+            .raw(
+                reqwest::Method::PUT,
+                &path,
+                None,
+                Some(body.to_string()),
+                Some("application/json"),
+            )
             .await?;
         if status == reqwest::StatusCode::CONFLICT {
             return Ok(()); // 已存在
@@ -110,14 +120,29 @@ impl TypesenseEngine {
     /// NDJSON import（upsert）；集合不存在（404）时先建集合再重试一次。
     async fn import_docs(&self, index: &str, docs: &[&SearchDocument]) -> crate::Result<()> {
         let payload = ndjson_payload(docs)?;
-        let path = format!("/collections/{}/documents/import?action=upsert", percent_encode(index));
+        let path = format!(
+            "/collections/{}/documents/import?action=upsert",
+            percent_encode(index)
+        );
         let (status, text) = self
-            .raw(reqwest::Method::POST, &path, None, Some(payload.clone()), Some("application/x-ndjson"))
+            .raw(
+                reqwest::Method::POST,
+                &path,
+                None,
+                Some(payload.clone()),
+                Some("application/x-ndjson"),
+            )
             .await?;
         if status == reqwest::StatusCode::NOT_FOUND {
             self.create_collection(index).await?;
             let (status, text) = self
-                .raw(reqwest::Method::POST, &path, None, Some(payload), Some("application/x-ndjson"))
+                .raw(
+                    reqwest::Method::POST,
+                    &path,
+                    None,
+                    Some(payload),
+                    Some("application/x-ndjson"),
+                )
                 .await?;
             return check_import(&status, &path, &text);
         }
@@ -128,7 +153,12 @@ impl TypesenseEngine {
     ///
     /// 空 where_in 集合 = 不匹配任何（Collection 语义）：放在这里短路，两个入口
     /// 都覆盖到，不会只在 search 上修好而 paginate 继续把 `field:=[]` 丢给后端。
-    async fn search_page(&self, builder: &SearchBuilder, offset: usize, limit: usize) -> crate::Result<SearchResult> {
+    async fn search_page(
+        &self,
+        builder: &SearchBuilder,
+        offset: usize,
+        limit: usize,
+    ) -> crate::Result<SearchResult> {
         let index = builder.index.as_deref().unwrap_or("default");
         // 校验先于短路：空 where_in 不该让非法索引名蒙混过关
         crate::validate_index_name(index)?;
@@ -137,9 +167,13 @@ impl TypesenseEngine {
         }
         let params = search_params(builder, offset, limit)?;
         let path = format!("/collections/{}/documents/search", percent_encode(index));
-        let (status, text) = self.raw(reqwest::Method::GET, &path, Some(&params), None, None).await?;
+        let (status, text) = self
+            .raw(reqwest::Method::GET, &path, Some(&params), None, None)
+            .await?;
         check_status("GET", &path, &status, &text)?;
-        Ok(parse_search_response(&serde_json::from_str::<Value>(&text)?))
+        Ok(parse_search_response(&serde_json::from_str::<Value>(
+            &text,
+        )?))
     }
 }
 
@@ -176,7 +210,11 @@ impl Engine for TypesenseEngine {
         let want_none = builder.take == Some(0);
         Box::pin(async move {
             let result = self.search_page(builder, offset, limit.max(1)).await?;
-            Ok(if want_none { result.without_hits() } else { result })
+            Ok(if want_none {
+                result.without_hits()
+            } else {
+                result
+            })
         })
     }
     fn paginate<'a>(
@@ -203,14 +241,19 @@ impl Engine for TypesenseEngine {
     fn delete_index<'a>(&'a self, index: &'a str) -> EngineFuture<'a, ()> {
         Box::pin(async move {
             crate::validate_index_name(index)?;
-            self.delete_ok(&format!("/collections/{}", percent_encode(index)), None).await
+            self.delete_ok(&format!("/collections/{}", percent_encode(index)), None)
+                .await
         })
     }
     fn update_bulk<'a>(&'a self, docs: &'a [SearchDocument]) -> EngineFuture<'a, ()> {
         Box::pin(async move {
-            let mut groups: std::collections::HashMap<&str, Vec<&SearchDocument>> = Default::default();
+            let mut groups: std::collections::HashMap<&str, Vec<&SearchDocument>> =
+                Default::default();
             for doc in docs {
-                groups.entry(doc.index.as_deref().unwrap_or("default")).or_default().push(doc);
+                groups
+                    .entry(doc.index.as_deref().unwrap_or("default"))
+                    .or_default()
+                    .push(doc);
             }
             // 校验全部索引名先于第一条请求：按组边校验边 import 时，{合法索引,
             // 保留索引} 的一批会先把合法那组写进去再报错，调用方拿到 Err 时数据

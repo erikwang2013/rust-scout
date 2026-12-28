@@ -157,7 +157,6 @@ impl MeilisearchEngine {
             tokio::time::sleep(TASK_POLL_INTERVAL).await;
         }
     }
-
 }
 
 impl Engine for MeilisearchEngine {
@@ -209,9 +208,15 @@ impl Engine for MeilisearchEngine {
         Box::pin(async move {
             let body = Self::search_body(builder, &mode)?;
             let path = format!("/indexes/{}/search", percent_encode(index));
-            let raw = self.request(reqwest::Method::POST, &path, Some(body)).await?;
+            let raw = self
+                .request(reqwest::Method::POST, &path, Some(body))
+                .await?;
             let result = Self::parse_search_response(&raw);
-            Ok(if want_none { result.without_hits() } else { result })
+            Ok(if want_none {
+                result.without_hits()
+            } else {
+                result
+            })
         })
     }
 
@@ -238,7 +243,9 @@ impl Engine for MeilisearchEngine {
         Box::pin(async move {
             let body = Self::search_body(builder, &mode)?;
             let path = format!("/indexes/{}/search", percent_encode(index));
-            let raw = self.request(reqwest::Method::POST, &path, Some(body)).await?;
+            let raw = self
+                .request(reqwest::Method::POST, &path, Some(body))
+                .await?;
             Ok(Self::parse_search_response(&raw))
         })
     }
@@ -260,21 +267,32 @@ impl Engine for MeilisearchEngine {
                     Some("application/json"),
                 )
                 .await?;
-            if status == reqwest::StatusCode::CONFLICT {
-                return Ok(()); // 已存在
-            }
-            if !status.is_success() {
+            // 409 已存在不能直接返回：索引可能是写入时自动建的，settings 还没配过，
+            // 跳过 PATCH 会让之后的过滤/排序请求全部 400。
+            if !status.is_success() && status != reqwest::StatusCode::CONFLICT {
                 return Err(crate::ScoutError::Backend(format!(
                     "{} {} -> {}: {}",
-                    reqwest::Method::POST, path, status, text
+                    reqwest::Method::POST,
+                    path,
+                    status,
+                    text
                 )));
+            }
+            if status.is_success() {
+                // 建索引也是异步任务：不等它落地就 PATCH settings，新索引可能还没
+                // 建好而 404。
+                let task: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+                self.await_task(&task).await?;
             }
             // 过滤/排序/软删请求要求字段已配置 filterable/sortable，否则一律
             // 400（attribute not filterable）。settings 可提供这两个数组，
             // 强制并入 id 与 __soft_deleted（软删内部过滤依赖）。
             let mut filterable: Vec<&str> = vec!["id", "__soft_deleted"];
             let mut sortable: Vec<&str> = Vec::new();
-            for (key, list) in [("filterableAttributes", &mut filterable), ("sortableAttributes", &mut sortable)] {
+            for (key, list) in [
+                ("filterableAttributes", &mut filterable),
+                ("sortableAttributes", &mut sortable),
+            ] {
                 if let Some(values) = settings.get(key).and_then(Value::as_array) {
                     for v in values {
                         if let Some(s) = v.as_str() {
@@ -289,13 +307,15 @@ impl Engine for MeilisearchEngine {
                 "filterableAttributes": filterable,
                 "sortableAttributes": sortable,
             });
-            let _ = self
+            let task = self
                 .request(
                     reqwest::Method::PATCH,
                     &format!("/indexes/{}/settings", percent_encode(index)),
                     Some(settings_body),
                 )
                 .await?;
+            // settings 同样是任务：等它成功，create_index 返回后过滤/排序才已生效。
+            self.await_task(&task).await?;
             Ok(())
         })
     }
@@ -311,7 +331,10 @@ impl Engine for MeilisearchEngine {
             if !status.is_success() {
                 return Err(crate::ScoutError::Backend(format!(
                     "{} {} -> {}: {}",
-                    reqwest::Method::DELETE, path, status, text
+                    reqwest::Method::DELETE,
+                    path,
+                    status,
+                    text
                 )));
             }
             Ok(())

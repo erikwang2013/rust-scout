@@ -70,7 +70,7 @@ let result = engine.search(
 
 ```
 rust-scout/
-├── Cargo.toml              # निर्भरताएँ और feature घोषणाएँ (default = [], शून्य-निर्भरता)
+├── Cargo.toml              # निर्भरताएँ और feature घोषणाएँ (default = [], मूल निर्भरताएँ: serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # crate रूट: मॉड्यूल निर्यात + feature-गेटेड सार्वजनिक प्रकार पुनर्निर्यात
 │   │
@@ -147,8 +147,8 @@ rust-scout/
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # केवल उदाहरण के लिए
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # केवल उदाहरण के लिए
 ```
 
 ### 2. न्यूनतम उदाहरण (डिफ़ॉल्ट इन-मेमोरी ड्राइवर)
@@ -275,7 +275,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | मद | CollectionEngine (डिफ़ॉल्ट) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| निर्भरताएँ | केवल serde / thiserror | reqwest (feature सक्रिय) |
+| निर्भरताएँ | केवल serde / serde_json / thiserror | reqwest (feature सक्रिय) |
 | पूर्ण-पाठ | सीरियलाइज़्ड सबस्ट्रिंग मिलान | `query_string` |
 | फ़िल्टरिंग | इन-मेमोरी matches() | term / terms / must_not |
 | सॉर्टिंग | इन-मेमोरी sort_hits() | sort ऐरे |

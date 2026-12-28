@@ -33,7 +33,11 @@ impl MeilisearchEngine {
         }
         for (field, values) in &builder.where_ins {
             crate::validate_field_name(field)?;
-            let list = values.iter().map(Self::filter_value).collect::<Vec<_>>().join(", ");
+            let list = values
+                .iter()
+                .map(Self::filter_value)
+                .collect::<Vec<_>>()
+                .join(", ");
             parts.push(format!("{} IN [{}]", field, list));
         }
         for (field, values) in &builder.where_not_ins {
@@ -43,7 +47,11 @@ impl MeilisearchEngine {
             // 校验排在空集合之后：不产生表达式就不该报错，与 search 对空
             // where_in 直接短路成空结果（也不校验）的行为一致。
             crate::validate_field_name(field)?;
-            let list = values.iter().map(Self::filter_value).collect::<Vec<_>>().join(", ");
+            let list = values
+                .iter()
+                .map(Self::filter_value)
+                .collect::<Vec<_>>()
+                .join(", ");
             parts.push(format!("{} NOT IN [{}]", field, list));
         }
         // `=`/`IS NULL` 只匹配「存在且相等」/「显式 null」，未软删文档从未写入
@@ -66,7 +74,11 @@ impl MeilisearchEngine {
         let mut parts: Vec<String> = Vec::with_capacity(builder.orders.len());
         for o in &builder.orders {
             crate::validate_field_name(&o.field)?;
-            parts.push(format!("{}:{}", o.field, if o.desc { "desc" } else { "asc" }));
+            parts.push(format!(
+                "{}:{}",
+                o.field,
+                if o.desc { "desc" } else { "asc" }
+            ));
         }
         Ok(Value::Array(parts.into_iter().map(Value::String).collect()))
     }
@@ -140,7 +152,10 @@ impl MeilisearchEngine {
 
     pub(crate) fn hit_from_response(hit: &Value) -> Option<SearchHit> {
         let id = hit.get("id")?;
-        let id = id.as_str().map(str::to_string).unwrap_or_else(|| id.to_string());
+        let id = id
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_else(|| id.to_string());
         Some(SearchHit {
             id,
             // `_rankingScore` 需在索引设置中启用；缺失则无分。`_matchesPosition`

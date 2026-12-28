@@ -72,7 +72,11 @@ impl XunSearchEngine {
     }
 
     async fn connect(&self, search: bool) -> crate::Result<TcpStream> {
-        let addr = if search { &self.search_addr } else { &self.index_addr };
+        let addr = if search {
+            &self.search_addr
+        } else {
+            &self.index_addr
+        };
         with_timeout(TcpStream::connect(addr)).await
     }
 
@@ -91,7 +95,8 @@ impl XunSearchEngine {
         with_timeout(stream.write_all(&pack_cmd(CMD_USE, 0, 0, project.as_bytes(), &[]))).await?;
         expect_ok(&mut stream, OK_PROJECT, "CMD_USE").await?;
         if let Some(db) = db {
-            with_timeout(stream.write_all(&pack_cmd(CMD_INDEX_SET_DB, 0, 0, db.as_bytes(), &[]))).await?;
+            with_timeout(stream.write_all(&pack_cmd(CMD_INDEX_SET_DB, 0, 0, db.as_bytes(), &[])))
+                .await?;
             expect_ok(&mut stream, OK_DB_CHANGED, "CMD_INDEX_SET_DB").await?;
         }
         Ok(stream)
@@ -101,16 +106,30 @@ impl XunSearchEngine {
     fn build_silent(&self, builder: &SearchBuilder) -> crate::Result<Vec<u8>> {
         // SET_SORT 单字段；多字段排序服务端不支持，明确 Unsupported。
         if builder.orders.len() > 1 {
-            return Err(crate::ScoutError::Unsupported("xunsearch: multiple order_by not supported (SET_SORT 单字段)".to_string()));
+            return Err(crate::ScoutError::Unsupported(
+                "xunsearch: multiple order_by not supported (SET_SORT 单字段)".to_string(),
+            ));
         }
         let scheme = self.scheme.lock().expect("xunsearch scheme poisoned");
         let mut out = Vec::new();
         out.extend_from_slice(&pack_cmd(CMD_QUERY_INIT, 0, 0, &[], &[]));
-        out.extend_from_slice(&pack_cmd(CMD_QUERY_PARSE, 0, 0, builder.query.as_bytes(), &[]));
+        out.extend_from_slice(&pack_cmd(
+            CMD_QUERY_PARSE,
+            0,
+            0,
+            builder.query.as_bytes(),
+            &[],
+        ));
         if let Some(order) = builder.orders.first() {
             let vno = field_vno(&scheme, &order.field, "order")?;
             let flag = if order.desc { 0 } else { SORT_ASCENDING };
-            out.extend_from_slice(&pack_cmd(CMD_SEARCH_SET_SORT, SORT_TYPE_VALUE | flag, vno, &[], &[]));
+            out.extend_from_slice(&pack_cmd(
+                CMD_SEARCH_SET_SORT,
+                SORT_TYPE_VALUE | flag,
+                vno,
+                &[],
+                &[],
+            ));
         }
         for vno in scheme.numeric_vnos() {
             out.extend_from_slice(&pack_cmd(CMD_SEARCH_SET_NUMERIC, 0, vno, &[], &[]));
@@ -120,7 +139,10 @@ impl XunSearchEngine {
             let vno = field_vno(&scheme, &w.field, "where")?;
             let value = value_bytes(&w.value);
             if value.len() > 255 {
-                return Err(crate::ScoutError::XunSearch(format!("xunsearch: where_field `{}` value exceeds 255 bytes (QUERY_RANGE buf1 上限)", w.field)));
+                return Err(crate::ScoutError::XunSearch(format!(
+                    "xunsearch: where_field `{}` value exceeds 255 bytes (QUERY_RANGE buf1 上限)",
+                    w.field
+                )));
             }
             out.extend_from_slice(&pack_cmd(CMD_QUERY_RANGE, 0, vno, &value, &value));
         }
@@ -148,15 +170,26 @@ impl XunSearchEngine {
         let unsupported = !builder.where_ins.is_empty()
             || builder.where_not_ins.iter().any(|(_, v)| !v.is_empty());
         if unsupported {
-            return Err(crate::ScoutError::Unsupported("xunsearch: where_in/where_not_in not supported; use where_field (QUERY_RANGE)".to_string()));
+            return Err(crate::ScoutError::Unsupported(
+                "xunsearch: where_in/where_not_in not supported; use where_field (QUERY_RANGE)"
+                    .to_string(),
+            ));
         }
         let mut stream = self.open(true, Some(index)).await?;
         let mut buf = self.build_silent(builder)?;
         // 发给服务端的窗口不变（take，缺省 10）；接受上限再套 MAX_HITS
         let limit = builder.take.unwrap_or(10);
         let accepted = limit.min(MAX_HITS);
-        let offset_limit = [builder.skip.unwrap_or(0) as u32, limit as u32].map(u32::to_le_bytes).concat();
-        buf.extend_from_slice(&pack_cmd(CMD_SEARCH_GET_RESULT, 0, 0, builder.query.as_bytes(), &offset_limit));
+        let offset_limit = [builder.skip.unwrap_or(0) as u32, limit as u32]
+            .map(u32::to_le_bytes)
+            .concat();
+        buf.extend_from_slice(&pack_cmd(
+            CMD_SEARCH_GET_RESULT,
+            0,
+            0,
+            builder.query.as_bytes(),
+            &offset_limit,
+        ));
         with_timeout(stream.write_all(&buf)).await?;
         self.read_result(&mut stream, accepted).await
     }
@@ -170,14 +203,24 @@ impl XunSearchEngine {
     ///   hits 撑到 OOM。
     /// - 整段流的总预算：5s 超时是 per-read 的，源源不断的包会把它一次次刷新，
     ///   条数上限挡不住只发 FACETS/MATCHED 帧的对端。
-    async fn read_result(&self, stream: &mut TcpStream, limit: usize) -> crate::Result<SearchResult> {
-        let id_vno = self.scheme.lock().expect("xunsearch scheme poisoned").id_vno();
+    async fn read_result(
+        &self,
+        stream: &mut TcpStream,
+        limit: usize,
+    ) -> crate::Result<SearchResult> {
+        let id_vno = self
+            .scheme
+            .lock()
+            .expect("xunsearch scheme poisoned")
+            .id_vno();
         let (cmd, arg, buf, _) = read_packet(stream).await?;
         if cmd == CMD_ERR {
             return Err(server_err(arg, &buf));
         }
         if cmd != CMD_OK || arg != OK_RESULT_BEGIN {
-            return Err(crate::ScoutError::XunSearch(format!("SEARCH_GET_RESULT: unexpected response cmd={cmd} arg={arg}")));
+            return Err(crate::ScoutError::XunSearch(format!(
+                "SEARCH_GET_RESULT: unexpected response cmd={cmd} arg={arg}"
+            )));
         }
         let total = buf
             .get(..4)
@@ -241,7 +284,9 @@ impl XunSearchEngine {
                     CMD_SEARCH_RESULT_FACETS | CMD_SEARCH_RESULT_MATCHED => {}
                     CMD_ERR => return Err(server_err(arg, &buf)),
                     other => {
-                        return Err(crate::ScoutError::XunSearch(format!("search result: unexpected cmd {other}")))
+                        return Err(crate::ScoutError::XunSearch(format!(
+                            "search result: unexpected cmd {other}"
+                        )))
                     }
                 }
             }
@@ -257,15 +302,29 @@ impl XunSearchEngine {
                 )))
             }
         };
-        Ok(SearchResult { hits, total, ..SearchResult::default() })
+        Ok(SearchResult {
+            hits,
+            total,
+            ..SearchResult::default()
+        })
     }
 
     async fn send_removes(&self, stream: &mut TcpStream, ids: &[String]) -> crate::Result<()> {
-        let id_vno = self.scheme.lock().expect("xunsearch scheme poisoned").id_vno();
+        let id_vno = self
+            .scheme
+            .lock()
+            .expect("xunsearch scheme poisoned")
+            .id_vno();
         let mut buf = Vec::new();
         for id in ids {
             // 主键小写化（服务端 term 一律小写）。
-            buf.extend_from_slice(&pack_cmd(CMD_INDEX_REMOVE, 0, id_vno, id.to_lowercase().as_bytes(), &[]));
+            buf.extend_from_slice(&pack_cmd(
+                CMD_INDEX_REMOVE,
+                0,
+                id_vno,
+                id.to_lowercase().as_bytes(),
+                &[],
+            ));
         }
         with_timeout(stream.write_all(&buf)).await?;
         for _ in ids {
@@ -291,8 +350,11 @@ const RESULT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(20);
 /// 常数兜底。ponytail: 硬上限，需要更大窗口就调这里（只拒绝、绝不截断）。
 const MAX_HITS: usize = 100_000;
 
-async fn with_timeout<T>(fut: impl std::future::Future<Output = std::io::Result<T>>) -> crate::Result<T> {
-    tokio::time::timeout(IO_TIMEOUT, fut).await
+async fn with_timeout<T>(
+    fut: impl std::future::Future<Output = std::io::Result<T>>,
+) -> crate::Result<T> {
+    tokio::time::timeout(IO_TIMEOUT, fut)
+        .await
         .map_err(|_| crate::ScoutError::XunSearch("xunsearch I/O timed out".to_string()))?
         // I/O 失败保留原始 io::Error（调用方还能看 ErrorKind/source）；
         // 超时不是 io::Error，留在上面那条分支。
@@ -307,17 +369,27 @@ async fn read_packet(stream: &mut TcpStream) -> crate::Result<(u8, u16, Vec<u8>,
     let blen1 = header[3] as usize;
     let blen = u32::from_le_bytes(header[4..8].try_into().unwrap()) as usize;
     if blen > MAX_PACKET {
-        return Err(crate::ScoutError::XunSearch(format!("xunsearch packet too large: {blen} bytes")));
+        return Err(crate::ScoutError::XunSearch(format!(
+            "xunsearch packet too large: {blen} bytes"
+        )));
     }
     let mut buf = vec![0u8; blen];
     with_timeout(stream.read_exact(&mut buf)).await?;
     let mut buf1 = vec![0u8; blen1];
     with_timeout(stream.read_exact(&mut buf1)).await?;
-    Ok((header[0], (u16::from(header[1]) << 8) | u16::from(header[2]), buf, buf1))
+    Ok((
+        header[0],
+        (u16::from(header[1]) << 8) | u16::from(header[2]),
+        buf,
+        buf1,
+    ))
 }
 
 fn server_err(code: u16, buf: &[u8]) -> crate::ScoutError {
-    crate::ScoutError::XunSearch(format!("server error {code}: {}", String::from_utf8_lossy(buf).trim()))
+    crate::ScoutError::XunSearch(format!(
+        "server error {code}: {}",
+        String::from_utf8_lossy(buf).trim()
+    ))
 }
 
 async fn expect_ok(stream: &mut TcpStream, ok_code: u16, what: &str) -> crate::Result<()> {
@@ -325,8 +397,12 @@ async fn expect_ok(stream: &mut TcpStream, ok_code: u16, what: &str) -> crate::R
     match cmd {
         CMD_ERR => Err(server_err(arg, &buf)),
         CMD_OK if arg == ok_code => Ok(()),
-        CMD_OK => Err(crate::ScoutError::XunSearch(format!("{what}: unexpected OK code {arg}, want {ok_code}"))),
-        other => Err(crate::ScoutError::XunSearch(format!("{what}: unexpected cmd {other}"))),
+        CMD_OK => Err(crate::ScoutError::XunSearch(format!(
+            "{what}: unexpected OK code {arg}, want {ok_code}"
+        ))),
+        other => Err(crate::ScoutError::XunSearch(format!(
+            "{what}: unexpected cmd {other}"
+        ))),
     }
 }
 
@@ -354,7 +430,14 @@ impl Engine for XunSearchEngine {
             }
             let mut stream = self.open(false, None).await?;
             for (index, group) in groups {
-                with_timeout(stream.write_all(&pack_cmd(CMD_INDEX_SET_DB, 0, 0, index.as_bytes(), &[]))).await?;
+                with_timeout(stream.write_all(&pack_cmd(
+                    CMD_INDEX_SET_DB,
+                    0,
+                    0,
+                    index.as_bytes(),
+                    &[],
+                )))
+                .await?;
                 expect_ok(&mut stream, OK_DB_CHANGED, "CMD_INDEX_SET_DB").await?;
                 let mut buf = Vec::new();
                 {
@@ -428,7 +511,6 @@ impl Engine for XunSearchEngine {
         })
     }
 
-
     /// COMMIT 保证 SUBMIT 数据落盘；504 BUSY / 406 RUNNING 视为成功（已入队）。
     ///
     /// 与其它驱动一样先校验索引名，并把索引作为 db 传给 CMD_USE —— `update` 是按
@@ -442,12 +524,18 @@ impl Engine for XunSearchEngine {
                 (CMD_OK, OK_DB_COMMITED, _, _) => Ok(()),
                 (CMD_ERR, 504 | 406, _, _) => Ok(()),
                 (CMD_ERR, code, buf, _) => Err(server_err(code, &buf)),
-                (cmd, arg, _, _) => Err(crate::ScoutError::XunSearch(format!("CMD_INDEX_COMMIT: unexpected cmd={cmd} arg={arg}"))),
+                (cmd, arg, _, _) => Err(crate::ScoutError::XunSearch(format!(
+                    "CMD_INDEX_COMMIT: unexpected cmd={cmd} arg={arg}"
+                ))),
             }
         })
     }
 
-    fn create_index<'a>(&'a self, index: &'a str, _settings: serde_json::Value) -> EngineFuture<'a, ()> {
+    fn create_index<'a>(
+        &'a self,
+        index: &'a str,
+        _settings: serde_json::Value,
+    ) -> EngineFuture<'a, ()> {
         // CMD_USE 只建项目 home；ini 无法经协议上传，构造时已提供 → no-op。
         Box::pin(async move {
             // 校验先于两个分支：有 ini 时它是 no-op，不能对保留名静默 Ok；没 ini 时

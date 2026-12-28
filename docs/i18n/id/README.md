@@ -77,7 +77,7 @@ Bagian bawah diagram membandingkan perilaku empat keluarga driver di setiap taha
 
 ```
 rust-scout/
-├── Cargo.toml              # dependensi dan feature (default = [], tanpa dependensi)
+├── Cargo.toml              # dependensi dan feature (default = [], dependensi inti: serde / serde_json / thiserror)
 ├── src/
 │   ├── lib.rs              # akar crate: ekspor modul + re-ekspor tipe publik yang dibatasi feature
 │   │
@@ -154,8 +154,8 @@ Ada dua penyelarasan semantik yang disengaja:
 
 ```toml
 [dependencies]
-rust-scout = "0.8"
-tokio = { version = "1", features = ["macros", "rt"] }   # hanya untuk contoh
+rust-scout = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }   # hanya untuk contoh
 ```
 
 ### 2. Contoh minimal (driver in-memory bawaan)
@@ -283,7 +283,7 @@ let engine = EngineManager::new(config).engine()?;
 
 | Item | CollectionEngine (bawaan) | ElasticsearchEngine |
 |--------|--------------------------|---------------------|
-| Dependensi | hanya serde / thiserror | reqwest (saat feature aktif) |
+| Dependensi | hanya serde / serde_json / thiserror | reqwest (saat feature aktif) |
 | Teks lengkap | Pencocokan substring hasil serialisasi | `query_string` |
 | Pemfilteran | matches() di memori | term / terms / must_not |
 | Pengurutan | sort_hits() di memori | array sort |
